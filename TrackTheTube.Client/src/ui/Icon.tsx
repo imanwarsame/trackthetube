@@ -12,12 +12,18 @@ const PATHS: Record<string, string> = {
 	'eye-off':
 		'M3.3 2 2 3.3l3.4 3.4C3.7 8 2.5 10.2 2 12c1 2.5 5 7 10 7 1.8 0 3.4-.5 4.8-1.3l3.9 3.9 1.3-1.3Zm8.7 4c-.9 0-1.8.1-2.6.4l1.8 1.8a4 4 0 0 1 4.6 4.6l3 3c1.5-1.3 2.6-2.8 3.2-3.8-1-2.5-5-6-10-6Z',
 	chevron: 'M9 6 15 12 9 18 7.6 16.6 12.2 12 7.6 7.4Z',
+	star: 'M12 2.8 14.8 8.6l6.3.8-4.6 4.4 1.2 6.3L12 17l-5.7 3.1 1.2-6.3-4.6-4.4 6.3-.8Z',
+	'star-outline': 'M12 2.8 14.8 8.6l6.3.8-4.6 4.4 1.2 6.3L12 17l-5.7 3.1 1.2-6.3-4.6-4.4 6.3-.8Z',
 };
 
 export function Icon({ name, className }: { name: keyof typeof PATHS | string; className?: string }) {
 	return (
 		<svg className={`icon ${className ?? ''}`} viewBox='0 0 24 24' width='18' height='18' aria-hidden focusable='false'>
-			<path d={PATHS[name]} fill='currentColor' />
+			{name === 'star-outline' ? (
+				<path d={PATHS[name]} fill='none' stroke='currentColor' strokeWidth='1.8' strokeLinejoin='round' />
+			) : (
+				<path d={PATHS[name]} fill='currentColor' />
+			)}
 			{name === 'compass' && <path d='M12 22 7.5 12h9L12 22Z' fill='currentColor' opacity='0.35' />}
 		</svg>
 	);

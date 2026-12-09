@@ -44,7 +44,11 @@ function Tracking({ network }: { network: Network }) {
 	const tracker = useMemo(() => new Tracker(network), [network]);
 	const snapshot = useTracker(tracker);
 	const [api, setApi] = useState<MapApi | null>(null);
-	const [selection, setSelection] = useState<Selection>(null);
+	// Optional home station: the app opens zoomed in on it with its departure board showing.
+	const [storedHome, setHome] = useStoredState<string | null>('ttt.home', () => null);
+	const home = storedHome && network.stations[storedHome] ? storedHome : null;
+	const [selection, setSelection] = useState<Selection>(() => (home ? { kind: 'station', id: home } : null));
+	const [initialView] = useState(() => (home ? { center: network.stations[home].c, zoom: 14.5 } : undefined));
 	const [follow, setFollow] = useState(false);
 	const [sheetExpanded, setSheetExpanded] = useState(false);
 	const mobile = useMediaQuery('(max-width: 720px)');
@@ -112,6 +116,7 @@ function Tracking({ network }: { network: Network }) {
 				}}
 				onFollowChange={setFollow}
 				onReady={setApi}
+				initialView={initialView}
 			/>
 			{showSidebar && (
 				<Sidebar
@@ -124,6 +129,9 @@ function Tracking({ network }: { network: Network }) {
 						select({ kind: 'station', id });
 						setSheetExpanded(false);
 					}}
+					home={home}
+					onGoHome={() => home && select({ kind: 'station', id: home })}
+					onClearHome={() => setHome(null)}
 					sheet={mobile}
 					expanded={!mobile || sheetExpanded}
 					onExpandedChange={setSheetExpanded}
@@ -133,6 +141,8 @@ function Tracking({ network }: { network: Network }) {
 				<DetailCard
 					key={`${selection.kind}:${selection.id}`}
 					sheet={mobile}
+					home={home}
+					onHome={setHome}
 					network={network}
 					tracker={tracker}
 					selection={selection}

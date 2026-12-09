@@ -14,6 +14,9 @@ interface Props {
 	visibleLines: Set<string>;
 	onVisibleLines: (s: Set<string>) => void;
 	onPickStation: (id: string) => void;
+	home: string | null;
+	onGoHome: () => void;
+	onClearHome: () => void;
 	/** Phones: behave as a draggable bottom sheet */
 	sheet: boolean;
 	expanded: boolean;
@@ -45,6 +48,20 @@ export default function Sidebar(p: Props) {
 			</header>
 			<StationSearch network={p.network} onPick={p.onPickStation} onFocus={() => p.sheet && p.onExpandedChange(true)} />
 			<div className='sidebar-body' data-sheet-scroll>
+				{p.home && (
+					<div className='home-row'>
+						<button className='home-go' onClick={p.onGoHome} title='Show your home station'>
+							<Icon name='star' />
+							<span>
+								<small>Home station</small>
+								{p.network.stations[p.home].n}
+							</span>
+						</button>
+						<button className='icon-btn home-clear' onClick={p.onClearHome} aria-label='Remove home station'>
+							<Icon name='close' />
+						</button>
+					</div>
+				)}
 				<LineList {...p} />
 				<p className='footnote'>
 					Live positions are estimated along the real track from TfL arrival predictions, updated every 20 seconds.

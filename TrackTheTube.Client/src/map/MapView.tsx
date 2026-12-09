@@ -27,6 +27,8 @@ interface Props {
 	onSelect: (s: Selection) => void;
 	onFollowChange: (follow: boolean) => void;
 	onReady: (api: MapApi) => void;
+	/** Where to open instead of central London (e.g. the user's home station). */
+	initialView?: { center: [number, number]; zoom: number };
 }
 
 interface TrainDatum {
@@ -58,13 +60,13 @@ export default function MapView(props: Props) {
 
 	// --- Create the map once ---------------------------------------------------
 	useEffect(() => {
-		const { network, theme } = propsRef.current;
+		const { network, theme, initialView } = propsRef.current;
 		const small = window.innerWidth < 720;
 		const map = new maplibregl.Map({
 			container: container.current!,
 			style: THEMES[theme].style,
-			center: LONDON,
-			zoom: small ? 11 : 12.2,
+			center: initialView?.center ?? LONDON,
+			zoom: initialView ? initialView.zoom - (small ? 0.3 : 0) : small ? 11 : 12.2,
 			minZoom: 8.5,
 			maxZoom: 18,
 			maxBounds: [
@@ -78,6 +80,8 @@ export default function MapView(props: Props) {
 		});
 		mapRef.current = map;
 		map.touchZoomRotate.disableRotation();
+		// Keep an initial focus point clear of the panels, as flyTo does.
+		if (initialView) map.jumpTo({ center: initialView.center, padding: panelPadding() });
 
 		const overlay = new MapboxOverlay({ interleaved: false, layers: [] });
 		overlayRef.current = overlay;

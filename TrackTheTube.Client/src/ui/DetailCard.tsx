@@ -18,6 +18,8 @@ interface Props {
 	onClose: () => void;
 	/** Phones: behave as a draggable bottom sheet */
 	sheet?: boolean;
+	home: string | null;
+	onHome: (id: string | null) => void;
 }
 
 export default function DetailCard(p: Props) {
@@ -130,7 +132,7 @@ function TrainDetail({ network, tracker, id, follow, onFollow, onSelect }: Props
 	);
 }
 
-function StationDetail({ network, tracker, id, onSelect }: Props & { id: string }) {
+function StationDetail({ network, tracker, id, onSelect, home, onHome }: Props & { id: string }) {
 	const now = useNow(1000);
 	const station = network.stations[id];
 	if (!station) return null;
@@ -160,6 +162,15 @@ function StationDetail({ network, tracker, id, onSelect }: Props & { id: string 
 						);
 					})}
 				</div>
+				<button
+					className={`home-toggle ${home === id ? 'on' : ''}`}
+					aria-pressed={home === id}
+					onClick={() => onHome(home === id ? null : id)}
+					title={home === id ? 'Stop opening the app here' : 'Open the app here, with this board showing'}
+				>
+					<Icon name={home === id ? 'star' : 'star-outline'} />
+					{home === id ? 'Home station · opens here' : 'Set as home station'}
+				</button>
 			</div>
 			{sorted.length === 0 && <p className='muted'>No live arrivals right now.</p>}
 			<div className='boards'>

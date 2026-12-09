@@ -259,6 +259,92 @@ h1 {
 	text-decoration: underline;
 }
 
+/* ---------- Home station ---------- */
+
+.home-toggle {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	margin-top: 12px;
+	padding: 6px 12px 6px 9px;
+	border-radius: 999px;
+	border: 1px solid var(--border);
+	font-size: 12.5px;
+	font-weight: 600;
+	color: var(--muted);
+	transition:
+		background 0.15s,
+		color 0.15s,
+		border-color 0.15s;
+}
+
+.home-toggle:hover {
+	color: var(--text);
+	background: var(--hover);
+}
+
+.home-toggle .icon {
+	width: 16px;
+	height: 16px;
+}
+
+.home-toggle.on {
+	color: #b7791f;
+	border-color: rgba(245, 180, 0, 0.45);
+	background: rgba(245, 180, 0, 0.12);
+}
+
+.home-toggle.on .icon {
+	color: #f5b400;
+}
+
+.home-row {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	margin: 2px 2px 8px;
+	padding: 4px 4px 4px 0;
+	border-radius: 12px;
+	background: var(--hover);
+}
+
+.home-go {
+	flex: 1;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 6px 10px;
+	text-align: left;
+	font-weight: 600;
+	font-size: 14px;
+	color: var(--text);
+}
+
+.home-go .icon {
+	color: #f5b400;
+	flex: none;
+}
+
+.home-go span {
+	display: flex;
+	flex-direction: column;
+	line-height: 1.25;
+}
+
+.home-go small {
+	font-size: 11px;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: var(--muted);
+}
+
+.home-clear {
+	width: 32px;
+	height: 32px;
+	color: var(--muted);
+}
+
 /* ---------- Search ---------- */
 
 .search {
