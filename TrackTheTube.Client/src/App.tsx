@@ -46,7 +46,7 @@ function Tracking({ network }: { network: Network }) {
 	const [api, setApi] = useState<MapApi | null>(null);
 	const [selection, setSelection] = useState<Selection>(null);
 	const [follow, setFollow] = useState(false);
-	const [sheetCollapsed, setSheetCollapsed] = useState(true);
+	const [sheetExpanded, setSheetExpanded] = useState(false);
 	const mobile = useMediaQuery('(max-width: 720px)');
 	const [theme, setTheme] = useStoredState<ThemeName>('ttt.theme', () =>
 		window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark',
@@ -84,7 +84,7 @@ function Tracking({ network }: { network: Network }) {
 			const typing = e.target instanceof HTMLInputElement;
 			if (e.key === '/' && !typing) {
 				e.preventDefault();
-				setSheetCollapsed(false);
+				setSheetExpanded(true);
 				document.getElementById('station-search')?.focus();
 			} else if (e.key === 'Escape' && !typing) {
 				setSelection(null);
@@ -122,15 +122,17 @@ function Tracking({ network }: { network: Network }) {
 					onVisibleLines={(s) => setVisibleList([...s])}
 					onPickStation={(id) => {
 						select({ kind: 'station', id });
-						setSheetCollapsed(true);
+						setSheetExpanded(false);
 					}}
-					collapsed={mobile && sheetCollapsed}
-					onToggleCollapsed={() => setSheetCollapsed((c) => !c)}
+					sheet={mobile}
+					expanded={!mobile || sheetExpanded}
+					onExpandedChange={setSheetExpanded}
 				/>
 			)}
 			{selection && (
 				<DetailCard
 					key={`${selection.kind}:${selection.id}`}
+					sheet={mobile}
 					network={network}
 					tracker={tracker}
 					selection={selection}

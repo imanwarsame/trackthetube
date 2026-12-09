@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { Network } from '../data/network';
 import type { Tracker } from '../engine/tracker';
 import { describeAt } from '../engine/trains';
@@ -5,6 +6,7 @@ import { ago, clock, countdown } from '../lib/format';
 import { useNow } from '../lib/hooks';
 import type { Selection } from '../types';
 import { Icon } from './Icon';
+import { useBottomSheet } from './useBottomSheet';
 
 interface Props {
 	network: Network;
@@ -14,15 +16,36 @@ interface Props {
 	onFollow: (f: boolean) => void;
 	onSelect: (s: Selection) => void;
 	onClose: () => void;
+	/** Phones: behave as a draggable bottom sheet */
+	sheet?: boolean;
 }
 
 export default function DetailCard(p: Props) {
+	const [expanded, setExpanded] = useState(true);
+	const ref = useBottomSheet<HTMLElement>({
+		enabled: !!p.sheet,
+		expanded,
+		onExpandedChange: setExpanded,
+		onDismiss: p.onClose,
+	});
 	return (
-		<section className='panel detail' aria-live='polite'>
+		<section ref={ref} className='panel detail sheet' aria-live='polite'>
+			<button
+				className='sheet-handle'
+				data-sheet-drag
+				data-sheet-peek
+				onClick={() => setExpanded((e) => !e)}
+				aria-label={expanded ? 'Collapse details' : 'Expand details'}
+				aria-expanded={expanded}
+			>
+				<span />
+			</button>
 			<button className='icon-btn close' onClick={p.onClose} aria-label='Close'>
 				<Icon name='close' />
 			</button>
-			{p.selection.kind === 'train' ? <TrainDetail {...p} id={p.selection.id} /> : <StationDetail {...p} id={p.selection.id} />}
+			<div className='detail-scroll' data-sheet-scroll>
+				{p.selection.kind === 'train' ? <TrainDetail {...p} id={p.selection.id} /> : <StationDetail {...p} id={p.selection.id} />}
+			</div>
 		</section>
 	);
 }
@@ -42,13 +65,13 @@ function TrainDetail({ network, tracker, id, follow, onFollow, onSelect }: Props
 	const tl = info.timeline;
 	const line = network.lines.find((l) => l.id === info.lineId)!;
 	const st = (idx: number) => network.stations[tl.route.s[idx]].n;
-	const where = describeAt(tl, now);
+	const where = describeAt(tl, Math.min(now, train.clock)); // match the marker on the map
 	const upcoming = tl.stops.filter((s) => s.depart > now).slice(0, 8);
 	const terminus = tl.route.s[tl.route.s.length - 1];
 
 	return (
 		<>
-			<div className='detail-head' style={{ ['--line' as string]: line.color }}>
+			<div className='detail-head' data-sheet-drag data-sheet-peek style={{ ['--line' as string]: line.color }}>
 				<span className='eyebrow'>
 					<span className='swatch' style={{ background: line.color }} />
 					{line.name} line
@@ -56,7 +79,7 @@ function TrainDetail({ network, tracker, id, follow, onFollow, onSelect }: Props
 				<h2>{info.destination ? `To ${info.destination}` : `Towards ${network.stations[terminus].n}`}</h2>
 			</div>
 
-			<div className='now-card'>
+			<div className='now-card' data-sheet-drag data-sheet-peek>
 				{where.state === 'at' ? (
 					<p>
 						<span className='label'>At platform</span>
@@ -122,7 +145,7 @@ function StationDetail({ network, tracker, id, onSelect }: Props & { id: string 
 
 	return (
 		<>
-			<div className='detail-head'>
+			<div className='detail-head' data-sheet-drag data-sheet-peek>
 				<span className='eyebrow'>
 					Station{station.z ? ` · Zone ${station.z.replace(/\+/g, '/')}` : ''}
 				</span>

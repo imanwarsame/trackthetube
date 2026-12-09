@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import maplibregl, { type Map as MlMap } from 'maplibre-gl';
 import { MapboxOverlay } from '@deck.gl/mapbox';
-import { IconLayer, ScatterplotLayer } from '@deck.gl/layers';
+import { IconLayer } from '@deck.gl/layers';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { Network } from '../data/network';
 import type { LiveTrain, Tracker } from '../engine/tracker';
 import type { Selection } from '../types';
 import { addNetworkLayers, applyLineFilter, highlightStation, lineColour, STATION_LAYER } from './networkLayers';
 import { interpolateStops, LINE_WIDTH_STOPS, THEMES, TRAIN_SIZE_STOPS, type ThemeName } from './theme';
-import { trainIcon } from './trainIcons';
+import { haloIcon, trainIcon } from './trainIcons';
 
 export interface MapApi {
 	flyTo(lonLat: [number, number], zoom?: number): void;
@@ -35,6 +35,7 @@ interface TrainDatum {
 	angle: number;
 	offset: [number, number];
 	icon: ReturnType<typeof trainIcon>;
+	colour: string;
 	opacity: number;
 	train: LiveTrain;
 }
@@ -196,12 +197,14 @@ export default function MapView(props: Props) {
 				const toLeft = size * 0.3 - toRight;
 				const isSelected = train.id === selectedId;
 				const dim = focusLine && lineId !== focusLine ? 0.35 : 1;
+				const colour = lineColour(p.network, t, lineId);
 				const d: TrainDatum = {
 					id: train.id,
 					position: train.lonLat,
 					angle: -((Math.atan2(sx, -sy) * 180) / Math.PI),
 					offset: [sy * toLeft, -sx * toLeft],
-					icon: trainIcon(lineColour(p.network, t, lineId), outline, isSelected),
+					icon: trainIcon(colour, outline),
+					colour,
 					opacity: train.opacity * dim,
 					train,
 				};
@@ -212,18 +215,22 @@ export default function MapView(props: Props) {
 
 			if (selected && p.follow) map.jumpTo({ center: selected.train.lonLat, padding: panelPadding() });
 
-			const pulse = 0.5 + 0.5 * Math.sin(now / 320);
+			// Breathing glow under the selected train. It is an icon with the same pixel offset as
+			// the train, so it stays centred on the marker rather than on the track centreline.
+			const pulse = 0.5 + 0.5 * Math.sin(now / 420);
 			overlay.setProps({
 				layers: [
-					new ScatterplotLayer<TrainDatum>({
+					new IconLayer<TrainDatum>({
 						id: 'selected-halo',
 						data: selected ? [selected] : [],
+						billboard: true,
+						sizeUnits: 'pixels',
+						getIcon: (d) => haloIcon(d.colour),
 						getPosition: (d) => d.position,
-						radiusUnits: 'pixels',
-						getRadius: size * (0.9 + 0.35 * pulse),
-						getFillColor: [255, 255, 255, 40 + 40 * (1 - pulse)],
-						stroked: false,
-						updateTriggers: { getRadius: now, getFillColor: now },
+						getPixelOffset: (d) => d.offset,
+						getSize: size * (1.45 + 0.25 * pulse),
+						getColor: (d) => [255, 255, 255, Math.round(255 * d.opacity * (0.75 + 0.25 * (1 - pulse)))],
+						updateTriggers: { getPosition: now, getPixelOffset: now, getSize: now, getColor: now },
 						parameters: { depthCompare: 'always' },
 					}),
 					new IconLayer<TrainDatum>({
@@ -232,7 +239,7 @@ export default function MapView(props: Props) {
 						pickable: true,
 						billboard: true,
 						sizeUnits: 'pixels',
-						getSize: (d) => (d.id === selectedId ? size * 1.25 : size),
+						getSize: (d) => (d.id === selectedId ? size * 1.3 : size),
 						getIcon: (d) => d.icon,
 						getPosition: (d) => d.position,
 						getAngle: (d) => d.angle,

@@ -2,19 +2,26 @@ import type { LonLat, Network } from '../data/network';
 import { fetchArrivals, fetchLineStatus, type LineStatus, type Prediction } from '../data/tfl';
 import { distance } from './geo';
 import { RoutePathCache, type RoutePath } from './routePath';
-import { buildTrains, distanceAt, type TrainInfo } from './trains';
+import { buildTrains, distanceAt, timeAtDistance, type TrainInfo } from './trains';
 
 const POLL_MS = 20_000;
 const STATUS_POLL_MS = 120_000;
 /** Keep a train that vanished from the feed for this long (the feed is occasionally patchy). */
 const GRACE_MS = 50_000;
 const FADE_MS = 800;
-/** A train ahead of its corrected position by less than this slows down rather than reversing. */
+/** A train ahead of its corrected position by more than this fades across instead of waiting. */
 const BACKTRACK_TOLERANCE_M = 1200;
 /** Behind by more than this, it's quicker and clearer to fade it across than chase. */
 const CATCHUP_LIMIT_M = 2500;
-/** Extra speed (m/s) a train may use to catch up with its timeline. */
-const CATCHUP_SPEED = 120;
+/** Schedule corrections bigger than this (ms) are shown as a fade rather than absorbed. */
+const MAX_CLOCK_LAG_MS = 120_000;
+/** Time constant (ms) over which a train's clock converges back to real time. */
+const CLOCK_TAU_MS = 12_000;
+/** Allowed clock rates while moving (a visible speed change) and while stopped (invisible). */
+const RATE_MOVING: [number, number] = [0.6, 1.7];
+const RATE_STOPPED: [number, number] = [0, 4];
+/** Catching up never pushes a train beyond this speed (m/s), about 80 km/h. */
+const CATCHUP_MAX_SPEED = 22;
 const RELOCATE_MS = 600;
 
 export interface LiveTrain {
@@ -23,8 +30,16 @@ export interface LiveTrain {
 	path: RoutePath;
 	/** Displayed metres along `path` */
 	dist: number;
-	/** Timeline target at the previous frame, to estimate the train's speed */
-	lastTarget: number;
+	/**
+	 * The train's own schedule clock (epoch ms). Its position is the timeline at this time, so
+	 * corrections from new predictions are absorbed by running the clock a little slower or
+	 * faster (mostly while stopped at stations) instead of sliding the marker around.
+	 */
+	clock: number;
+	/** Current clock rate, smoothed so speed never changes abruptly */
+	rate: number;
+	/** Distance left over when the displayed position lies outside the timeline; decays to 0 */
+	residual: number;
 	lonLat: LonLat;
 	bearing: number;
 	edge: number;
@@ -254,7 +269,9 @@ export class Tracker {
 			info,
 			path: info.timeline.path,
 			dist,
-			lastTarget: dist,
+			clock: now,
+			rate: 1,
+			residual: 0,
 			lonLat: p.lonLat,
 			bearing: p.bearing,
 			edge: p.edge,
@@ -282,8 +299,17 @@ export class Tracker {
 			}
 			t.path = newPath;
 		}
-		// Re-baseline the speed estimate, or the jump to the new timeline would read as speed.
-		t.lastTarget = distanceAt(info.timeline, now);
+		// Re-anchor the train's clock so the new timeline passes exactly through where the
+		// marker is now: no jump, and the schedule difference is absorbed gradually.
+		const target = distanceAt(info.timeline, now);
+		const diff = target - t.dist;
+		const anchor = timeAtDistance(info.timeline, t.dist, now);
+		if (diff > CATCHUP_LIMIT_M || diff < -BACKTRACK_TOLERANCE_M || Math.abs(anchor.t - now) > MAX_CLOCK_LAG_MS) {
+			if (t.relocating === null) t.relocating = now;
+		} else if (t.relocating === null) {
+			t.clock = anchor.t;
+			t.residual = anchor.residual;
+		}
 		t.info = info;
 		t.lastSeen = now;
 	}
@@ -298,28 +324,47 @@ export class Tracker {
 		// Displayed positions chase the timeline smoothly and never jump: a train that is
 		// behind catches up over a second or two; one that is ahead crawls forward until the
 		// timeline catches up, rather than visibly reversing.
-		const follow = 1 - Math.exp(-dt * 1.2);
+		const ease = 1 - Math.exp(-dt / 0.8);
 
 		for (const t of this.trains.values()) {
-			const target = distanceAt(t.info.timeline, now);
-			const speed = dt > 0 ? Math.min(30, Math.max(0, (target - t.lastTarget) / dt)) : 0;
-			t.lastTarget = target;
-			const diff = target - t.dist;
+			const tl = t.info.timeline;
 			let relocateFade = 1;
 			if (t.relocating !== null) {
-				const u = (now - t.relocating) / RELOCATE_MS;
+				const u = (now - Math.abs(t.relocating)) / RELOCATE_MS;
 				if (u >= 0.5 && t.relocating > 0) {
-					t.dist = target;
-					t.relocating = -t.relocating; // mark as moved; negative keeps the start time
+					// Out of sight: move to the right place and time.
+					t.clock = now;
+					t.rate = 1;
+					t.residual = 0;
+					t.dist = distanceAt(tl, now);
+					t.relocating = -t.relocating; // marks it as moved; the magnitude keeps the start time
 				}
-				const uu = Math.min(1, (now - Math.abs(t.relocating)) / RELOCATE_MS);
-				relocateFade = Math.abs(1 - 2 * uu);
-				if (uu >= 1) t.relocating = null;
-				if (t.relocating !== null && t.relocating < 0) t.dist += diff >= 0 ? Math.min(diff, (speed + 5) * dt) : 0;
-			} else if (snap) t.dist = target;
-			else if (diff > CATCHUP_LIMIT_M || diff < -BACKTRACK_TOLERANCE_M) t.relocating = now;
-			else if (diff >= 0) t.dist += diff < 0.05 ? diff : Math.min(diff * follow, (speed + CATCHUP_SPEED) * dt);
-			else t.dist += speed * dt * 0.3;
+				relocateFade = Math.abs(1 - 2 * Math.min(1, u));
+				if (u >= 1) t.relocating = null;
+			}
+			if (snap) {
+				t.clock = now;
+				t.rate = 1;
+				t.residual = 0;
+				t.dist = distanceAt(tl, now);
+			} else if (dt > 0) {
+				// Steer the clock back towards real time. While the train is stopped the rate can
+				// change a lot without anyone noticing (a dwell runs a little long or short);
+				// while moving it stays within a modest band.
+				const lag = t.clock - now;
+				const v = distanceAt(tl, t.clock + 1000) - distanceAt(tl, t.clock);
+				const moving = v > 0.5;
+				const lo = moving ? RATE_MOVING[0] : RATE_STOPPED[0];
+				const hi = moving ? Math.min(RATE_MOVING[1], Math.max(1, CATCHUP_MAX_SPEED / v)) : RATE_STOPPED[1];
+				const want = Math.min(hi, Math.max(lo, 1 - lag / CLOCK_TAU_MS));
+				t.rate += (want - t.rate) * ease;
+				t.clock += dt * 1000 * t.rate;
+				// Leftover distance (only when the marker was outside the timeline) closes gently.
+				if (t.residual < 0) t.residual = Math.min(0, t.residual + Math.max(-t.residual * (1 - Math.exp(-dt / 3)), 4 * dt));
+				else if (t.residual > 0) t.residual = Math.max(0, t.residual - t.residual * (1 - Math.exp(-dt / 3)));
+				// Forward only: a train never visibly reverses.
+				t.dist = Math.max(t.dist, distanceAt(tl, t.clock) + t.residual);
+			}
 
 			const p = t.path.pointAt(t.dist);
 			t.bearing = p.bearing;

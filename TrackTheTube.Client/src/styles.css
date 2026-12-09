@@ -124,8 +124,14 @@ p {
 	right: var(--gap);
 	width: 350px;
 	max-height: calc(100% - 2 * var(--gap) - 230px);
+	overflow: hidden;
+}
+
+.detail-scroll {
 	overflow-y: auto;
+	min-height: 0;
 	padding: 18px 18px 16px;
+	overscroll-behavior: contain;
 }
 
 .sheet-handle {
@@ -993,29 +999,45 @@ h2 {
 		border-radius: 20px 20px 0 0;
 		border-bottom: 0;
 		padding-bottom: env(safe-area-inset-bottom);
-		animation-name: sheet-in;
 	}
 
-	@keyframes sheet-in {
-		from {
-			transform: translateY(40px);
-			opacity: 0;
-		}
+	/* Draggable bottom sheets: position is set by useBottomSheet as a transform. */
+	.sheet {
+		z-index: 5; /* above the map controls when pulled up */
+		animation: none;
+		transition: transform 0.34s cubic-bezier(0.2, 0.8, 0.2, 1);
+		will-change: transform;
+	}
+
+	.sheet.sheet-dragging {
+		transition: none;
+	}
+
+	[data-sheet-drag] {
+		touch-action: none;
+		-webkit-user-select: none;
+		user-select: none;
+	}
+
+	[data-sheet-drag] input {
+		-webkit-user-select: text;
+		user-select: text;
 	}
 
 	.sidebar {
-		max-height: 72%;
-	}
-
-	.sidebar.collapsed .sidebar-body {
-		display: none;
+		max-height: 82%;
 	}
 
 	.sheet-handle {
 		display: flex;
 		justify-content: center;
-		padding: 8px 0 0;
+		flex: none;
+		/* A generous touch target around the small visible grip. */
+		padding: 10px 0 6px;
 		width: 100%;
+		background: none;
+		border: 0;
+		cursor: grab;
 	}
 
 	.sheet-handle span {
@@ -1030,8 +1052,15 @@ h2 {
 	}
 
 	.detail {
-		max-height: 58%;
-		padding-top: 20px;
+		max-height: 64%;
+	}
+
+	.detail-scroll {
+		padding-top: 2px;
+	}
+
+	.detail .close {
+		top: 14px;
 	}
 
 	.controls {
