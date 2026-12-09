@@ -1,154 +1,149 @@
-import { AmbientLight, PointLight, LightingEffect } from '@deck.gl/core';
-import type { MapViewState } from '@deck.gl/core';
-import type { MapTheme } from './types/MapTheme';
-import TubeMap from './components/TubeMap';
-import { useState, useEffect } from 'react';
-import type { Trip } from './types/Trip';
-import { createTripsFromLiveData } from './utilities/createTripsFromLiveData';
-import type { TubeStationData, TubeLineData } from './types/Tube';
-import { buildStationLookup } from './utilities/buildStationLookup';
-import { TfLApiService } from './services/tflApiService';
-import { AnimatedTubePositionCalculator } from './utilities/animatedTubePositionCalculator';
-import type { TubePosition } from './utilities/tubePositionCalculator';
-
-// // Source data CSV
-// const DATA_URL = {
-// 	TRIPS: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/examples/trips/trips-v7.json',
-// };
-
-const ambientLight = new AmbientLight({
-	color: [255, 255, 255],
-	intensity: 1.0,
-});
-
-const pointLight = new PointLight({
-	color: [255, 255, 255],
-	intensity: 2.0,
-	position: [-74.05, 40.7, 8000],
-});
-
-const lightingEffect = new LightingEffect({ ambientLight, pointLight });
-
-const DEFAULT_THEME: MapTheme = {
-	buildingColor: [74, 80, 87],
-	trailColor0: [253, 128, 93],
-	trailColor1: [23, 184, 190],
-	material: {
-		ambient: 0.1,
-		diffuse: 0.6,
-		shininess: 32,
-		specularColor: [60, 64, 70],
-	},
-	effects: [lightingEffect],
-};
-
-const INITIAL_VIEW_STATE: MapViewState = {
-	longitude: -0.1278,
-	latitude: 51.5074,
-	zoom: 13,
-	pitch: 45,
-	bearing: 0,
-};
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { loadNetwork, type Network } from './data/network';
+import { Tracker } from './engine/tracker';
+import { useMediaQuery, useStoredState, useTracker } from './lib/hooks';
+import MapView, { type MapApi } from './map/MapView';
+import type { ThemeName } from './map/theme';
+import type { Selection } from './types';
+import DetailCard from './ui/DetailCard';
+import MapControls from './ui/MapControls';
+import Sidebar from './ui/Sidebar';
 
 export default function App() {
-	const [trips, setTrips] = useState<Trip[]>([]);
-	const [tubePositions, setTubePositions] = useState<TubePosition[]>([]);
-	const [stationData, setStationData] = useState<TubeStationData | null>(null);
-	const [lineData, setLineData] = useState<TubeLineData | null>(null);
-	const [animatedCalculator, setAnimatedCalculator] = useState<AnimatedTubePositionCalculator | null>(null);
+	const [network, setNetwork] = useState<Network | null>(null);
+	const [error, setError] = useState<string | null>(null);
 
 	useEffect(() => {
-		// Load station and line data once at startup
-		async function loadMapData() {
-			try {
-				const [stationDataResponse, lineDataResponse] = await Promise.all([
-					fetch('https://raw.githubusercontent.com/oobrien/vis/master/tubecreature/data/tfl_stations.json'),
-					fetch('https://raw.githubusercontent.com/oobrien/vis/master/tubecreature/data/tfl_lines.json')
-				]);
-				
-				const stationData: TubeStationData = await stationDataResponse.json();
-				const lineData: TubeLineData = await lineDataResponse.json();
-				
-				setStationData(stationData);
-				setLineData(lineData);
-				
-				// Create animated calculator
-				const calculator = new AnimatedTubePositionCalculator(stationData, lineData);
-				setAnimatedCalculator(calculator);
-				
-				const stationLookup = await buildStationLookup();
-				console.log(`Station lookup built:`, stationLookup);
-			} catch (error) {
-				console.error('Failed to load map data:', error);
-			}
-		}
-		
-		loadMapData();
+		loadNetwork().then(setNetwork, (e: Error) => setError(e.message));
 	}, []);
 
-	// Fetch live data every 30 seconds
+	if (error) {
+		return (
+			<div className='splash'>
+				<p>Couldn’t load the Underground map: {error}</p>
+				<button className='btn' onClick={() => location.reload()}>
+					Try again
+				</button>
+			</div>
+		);
+	}
+	if (!network) {
+		return (
+			<div className='splash'>
+				<div className='roundel big' aria-hidden>
+					<span />
+				</div>
+				<p>Loading the Underground…</p>
+			</div>
+		);
+	}
+	return <Tracking network={network} />;
+}
+
+function Tracking({ network }: { network: Network }) {
+	const tracker = useMemo(() => new Tracker(network), [network]);
+	const snapshot = useTracker(tracker);
+	const [api, setApi] = useState<MapApi | null>(null);
+	const [selection, setSelection] = useState<Selection>(null);
+	const [follow, setFollow] = useState(false);
+	const [sheetCollapsed, setSheetCollapsed] = useState(true);
+	const mobile = useMediaQuery('(max-width: 720px)');
+	const [theme, setTheme] = useStoredState<ThemeName>('ttt.theme', () =>
+		window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark',
+	);
+	const allLines = useMemo(() => network.lines.map((l) => l.id), [network]);
+	const [visibleList, setVisibleList] = useStoredState<string[]>('ttt.lines', () => allLines);
+	const visibleLines = useMemo(() => new Set(visibleList.filter((l) => allLines.includes(l))), [visibleList, allLines]);
+
 	useEffect(() => {
-		if (!animatedCalculator) return;
+		tracker.start();
+		if (import.meta.env.DEV) (window as unknown as { __tracker: Tracker }).__tracker = tracker;
+		return () => tracker.stop();
+	}, [tracker]);
 
-		async function fetchLiveData() {
-			try {
-				// Fetch data for multiple lines to show more trains
-				const liveArrivals = await TfLApiService.getArrivalsForMultipleLines([
-					'victoria', 'central', 'northern', 'piccadilly', 'jubilee'
-				]);
+	useEffect(() => {
+		document.documentElement.dataset.theme = theme;
+	}, [theme]);
 
-				// Update the animated calculator with fresh API data
-				animatedCalculator!.updateFromApiData(liveArrivals);
-
-				// Also create trips for the animation layer (optional)
-				const trips = createTripsFromLiveData(liveArrivals, stationData!, lineData!);
-				setTrips(trips);
-
-				console.log(`Updated API data for ${liveArrivals.length} arrivals`);
-			} catch (error) {
-				console.error('Failed to fetch live data:', error);
+	const select = useCallback(
+		(s: Selection) => {
+			setSelection(s);
+			if (s?.kind !== 'train') setFollow(false);
+			if (s?.kind === 'station') api?.flyTo(network.stations[s.id].c, 14);
+			if (s?.kind === 'train') {
+				const t = tracker.getTrain(s.id);
+				if (t) api?.flyTo(t.lonLat, 13.5);
 			}
-		}
+		},
+		[api, network, tracker],
+	);
 
-		fetchLiveData(); // Initial fetch
-		const interval = setInterval(fetchLiveData, 30000); // update every 30s
-
-		return () => clearInterval(interval);
-	}, [animatedCalculator, stationData, lineData]);
-
-	// Update animated positions every frame
+	// Keyboard: "/" to search, Escape to clear the selection.
 	useEffect(() => {
-		if (!animatedCalculator) return;
-
-		let animationFrame: number;
-
-		function updateAnimatedPositions() {
-			const currentPositions = animatedCalculator!.getCurrentAnimatedPositions();
-			setTubePositions(currentPositions);
-			
-			animationFrame = requestAnimationFrame(updateAnimatedPositions);
-		}
-
-		updateAnimatedPositions();
-
-		return () => {
-			if (animationFrame) {
-				cancelAnimationFrame(animationFrame);
+		const onKey = (e: KeyboardEvent) => {
+			const typing = e.target instanceof HTMLInputElement;
+			if (e.key === '/' && !typing) {
+				e.preventDefault();
+				setSheetCollapsed(false);
+				document.getElementById('station-search')?.focus();
+			} else if (e.key === 'Escape' && !typing) {
+				setSelection(null);
+				setFollow(false);
 			}
 		};
-	}, [animatedCalculator]);
+		window.addEventListener('keydown', onKey);
+		return () => window.removeEventListener('keydown', onKey);
+	}, []);
+
+	const showSidebar = !(mobile && selection);
 
 	return (
-		<div
-			style={{ width: '100vw', height: '100vh', margin: 0, padding: 0, overflow: 'hidden', border: '2px solid orange' }}
-		>
-			<TubeMap 
-				theme={DEFAULT_THEME} 
-				trips={trips} 
-				tubePositions={tubePositions}
-				trailLength={180} 
-				initialViewState={INITIAL_VIEW_STATE} 
+		<div className='app'>
+			<MapView
+				network={network}
+				tracker={tracker}
+				theme={theme}
+				visibleLines={visibleLines}
+				selection={selection}
+				follow={follow}
+				onSelect={(s) => {
+					setSelection(s);
+					if (s?.kind !== 'train') setFollow(false);
+				}}
+				onFollowChange={setFollow}
+				onReady={setApi}
 			/>
+			{showSidebar && (
+				<Sidebar
+					network={network}
+					tracker={tracker}
+					snapshot={snapshot}
+					visibleLines={visibleLines}
+					onVisibleLines={(s) => setVisibleList([...s])}
+					onPickStation={(id) => {
+						select({ kind: 'station', id });
+						setSheetCollapsed(true);
+					}}
+					collapsed={mobile && sheetCollapsed}
+					onToggleCollapsed={() => setSheetCollapsed((c) => !c)}
+				/>
+			)}
+			{selection && (
+				<DetailCard
+					key={`${selection.kind}:${selection.id}`}
+					network={network}
+					tracker={tracker}
+					selection={selection}
+					follow={follow}
+					onFollow={setFollow}
+					onSelect={select}
+					onClose={() => {
+						setSelection(null);
+						setFollow(false);
+					}}
+				/>
+			)}
+			<MapControls api={api} theme={theme} onTheme={setTheme} />
 		</div>
 	);
 }
