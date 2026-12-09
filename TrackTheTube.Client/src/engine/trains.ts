@@ -20,8 +20,8 @@ import type { RoutePath, RoutePathCache } from './routePath';
 const DWELL_S = 25;
 /** Typical run time between stations, in seconds, for d metres. */
 const runTime = (d: number) => 22 + d / 16;
-/** Fastest plausible run time for d metres. */
-const minRunTime = (d: number) => 8 + d / 24;
+/** Fastest plausible run time for d metres (keeps the peak speed near 25 m/s, ~90 km/h). */
+const minRunTime = (d: number) => 12 + d / 20;
 
 export interface Stop {
 	station: string;
@@ -85,6 +85,50 @@ export function distanceAt(tl: Timeline, t: number): number {
 		}
 	}
 	return segs[segs.length - 1].d1;
+}
+
+/**
+ * Inverse of distanceAt: the time at which the timeline reaches `dist`, choosing the moment
+ * closest to `near` where the train is stationary there. If `dist` lies outside the timeline,
+ * returns the nearest end and the leftover distance as `residual`.
+ */
+export function timeAtDistance(tl: Timeline, dist: number, near: number): { t: number; residual: number } {
+	const segs = tl.segments;
+	const first = segs[0];
+	const last = segs[segs.length - 1];
+	if (dist < first.d0) return { t: Math.min(near, first.t0), residual: dist - first.d0 };
+	if (dist > last.d1) return { t: Math.max(near, last.t1), residual: dist - last.d1 };
+	const TOL = 0.5;
+	let best = NaN;
+	let bestGap = Infinity;
+	const consider = (a: number, b: number) => {
+		const t = Math.min(b, Math.max(a, near));
+		const gap = Math.abs(t - near);
+		if (gap < bestGap) {
+			bestGap = gap;
+			best = t;
+		}
+	};
+	let prevT1 = -Infinity;
+	for (const sg of segs) {
+		if (Math.abs(sg.d0 - dist) < TOL) consider(prevT1, sg.moving ? sg.t0 : sg.t1);
+		if (sg.moving && sg.d1 > sg.d0 && dist > sg.d0 && dist < sg.d1) {
+			const f = (dist - sg.d0) / (sg.d1 - sg.d0);
+			let lo = 0;
+			let hi = 1;
+			for (let i = 0; i < 30; i++) {
+				const mid = (lo + hi) / 2;
+				if (travelProfile(mid) < f) lo = mid;
+				else hi = mid;
+			}
+			const t = sg.t0 + ((lo + hi) / 2) * (sg.t1 - sg.t0);
+			consider(t, t);
+		}
+		prevT1 = sg.t1;
+	}
+	if (Math.abs(last.d1 - dist) < TOL) consider(last.t1, Infinity);
+	if (Number.isNaN(best)) return { t: near, residual: dist - distanceAt(tl, near) };
+	return { t: best, residual: 0 };
 }
 
 /** What the train is doing at time t, in terms of stations. */

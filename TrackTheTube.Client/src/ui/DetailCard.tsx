@@ -42,7 +42,7 @@ function TrainDetail({ network, tracker, id, follow, onFollow, onSelect }: Props
 	const tl = info.timeline;
 	const line = network.lines.find((l) => l.id === info.lineId)!;
 	const st = (idx: number) => network.stations[tl.route.s[idx]].n;
-	const where = describeAt(tl, now);
+	const where = describeAt(tl, Math.min(now, train.clock)); // match the marker on the map
 	const upcoming = tl.stops.filter((s) => s.depart > now).slice(0, 8);
 	const terminus = tl.route.s[tl.route.s.length - 1];
 
