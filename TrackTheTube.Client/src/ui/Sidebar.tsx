@@ -5,6 +5,7 @@ import { normaliseName } from '../engine/trains';
 import { ago, severityClass } from '../lib/format';
 import { useNow } from '../lib/hooks';
 import { Icon } from './Icon';
+import { useBottomSheet } from './useBottomSheet';
 
 interface Props {
 	network: Network;
@@ -13,17 +14,27 @@ interface Props {
 	visibleLines: Set<string>;
 	onVisibleLines: (s: Set<string>) => void;
 	onPickStation: (id: string) => void;
-	collapsed: boolean;
-	onToggleCollapsed: () => void;
+	/** Phones: behave as a draggable bottom sheet */
+	sheet: boolean;
+	expanded: boolean;
+	onExpandedChange: (expanded: boolean) => void;
 }
 
 export default function Sidebar(p: Props) {
+	const ref = useBottomSheet<HTMLElement>({ enabled: p.sheet, expanded: p.expanded, onExpandedChange: p.onExpandedChange });
 	return (
-		<aside className={`panel sidebar ${p.collapsed ? 'collapsed' : ''}`} aria-label='Lines and search'>
-			<button className='sheet-handle' onClick={p.onToggleCollapsed} aria-label={p.collapsed ? 'Expand' : 'Collapse'}>
+		<aside ref={ref} className='panel sidebar sheet' aria-label='Lines and search'>
+			<button
+				className='sheet-handle'
+				data-sheet-drag
+				data-sheet-peek
+				onClick={() => p.onExpandedChange(!p.expanded)}
+				aria-label={p.expanded ? 'Collapse panel' : 'Expand panel'}
+				aria-expanded={p.expanded}
+			>
 				<span />
 			</button>
-			<header className='brand'>
+			<header className='brand' data-sheet-drag data-sheet-peek>
 				<div className='roundel' aria-hidden>
 					<span />
 				</div>
@@ -32,8 +43,8 @@ export default function Sidebar(p: Props) {
 					<LiveStatus snapshot={p.snapshot} onRetry={p.tracker.retryNow} />
 				</div>
 			</header>
-			<StationSearch network={p.network} onPick={p.onPickStation} />
-			<div className='sidebar-body'>
+			<StationSearch network={p.network} onPick={p.onPickStation} onFocus={() => p.sheet && p.onExpandedChange(true)} />
+			<div className='sidebar-body' data-sheet-scroll>
 				<LineList {...p} />
 				<p className='footnote'>
 					Live positions are estimated along the real track from TfL arrival predictions, updated every 20 seconds.
@@ -73,7 +84,7 @@ function LiveStatus({ snapshot, onRetry }: { snapshot: TrackerSnapshot; onRetry:
 	);
 }
 
-function StationSearch({ network, onPick }: { network: Network; onPick: (id: string) => void }) {
+function StationSearch({ network, onPick, onFocus }: { network: Network; onPick: (id: string) => void; onFocus: () => void }) {
 	const [q, setQ] = useState('');
 	const [active, setActive] = useState(0);
 	const input = useRef<HTMLInputElement>(null);
@@ -108,7 +119,7 @@ function StationSearch({ network, onPick }: { network: Network; onPick: (id: str
 	};
 
 	return (
-		<div className='search'>
+		<div className='search' data-sheet-drag data-sheet-peek>
 			<Icon name='search' />
 			<input
 				ref={input}
@@ -119,6 +130,7 @@ function StationSearch({ network, onPick }: { network: Network; onPick: (id: str
 					setActive(0);
 				}}
 				onKeyDown={onKey}
+				onFocus={onFocus}
 				placeholder='Find a station'
 				autoComplete='off'
 				spellCheck={false}
@@ -128,7 +140,7 @@ function StationSearch({ network, onPick }: { network: Network; onPick: (id: str
 			/>
 			<kbd>/</kbd>
 			{results.length > 0 && (
-				<ul className='results' id='station-results' role='listbox'>
+				<ul className='results' id='station-results' role='listbox' data-sheet-nodrag>
 					{results.map((s, i) => (
 						<li
 							key={s.id}
