@@ -48,11 +48,11 @@ export const LINE_WIDTH_STOPS: [number, number][] = [
 
 /** Train marker size in pixels by zoom. */
 export const TRAIN_SIZE_STOPS: [number, number][] = [
-	[9, 13],
-	[11, 17],
-	[13, 22],
-	[15, 28],
-	[17, 34],
+	[9, 15],
+	[11, 20],
+	[13, 26],
+	[15, 32],
+	[17, 40],
 ];
 
 export function interpolateStops(stops: [number, number][], z: number): number {
