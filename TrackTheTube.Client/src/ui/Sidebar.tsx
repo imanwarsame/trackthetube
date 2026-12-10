@@ -67,6 +67,10 @@ export default function Sidebar(p: Props) {
 					Live positions are estimated along the real track from TfL arrival predictions, updated every 20 seconds.
 					Powered by TfL Open Data.
 				</p>
+				<a className='credit' href='https://warsame.dev' target='_blank' rel='noopener'>
+					Made by <strong>Iman Warsame</strong>
+					<Icon name='external' />
+				</a>
 			</div>
 		</aside>
 	);
