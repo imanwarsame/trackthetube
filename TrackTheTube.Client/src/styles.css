@@ -615,6 +615,38 @@ h2 {
 	color: var(--faint);
 }
 
+.credit {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	margin: 10px 10px 6px;
+	padding: 6px 10px 6px 12px;
+	border: 1px solid var(--border);
+	border-radius: 999px;
+	font-size: 12px;
+	color: var(--muted);
+	text-decoration: none;
+	transition: background 0.12s, color 0.12s, border-color 0.12s;
+}
+
+.credit strong {
+	font-weight: 600;
+	color: var(--text);
+}
+
+.credit .icon {
+	width: 13px;
+	height: 13px;
+	opacity: 0.7;
+}
+
+.credit:hover,
+.credit:focus-visible {
+	background: var(--hover);
+	color: var(--text);
+	border-color: var(--press);
+}
+
 /* ---------- Detail card ---------- */
 
 .icon-btn {
