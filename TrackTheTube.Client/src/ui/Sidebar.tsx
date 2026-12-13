@@ -24,7 +24,11 @@ interface Props {
 }
 
 export default function Sidebar(p: Props) {
-	const ref = useBottomSheet<HTMLElement>({ enabled: p.sheet, expanded: p.expanded, onExpandedChange: p.onExpandedChange });
+	const ref = useBottomSheet<HTMLElement>({
+		enabled: p.sheet,
+		expanded: p.expanded,
+		onExpandedChange: p.onExpandedChange,
+	});
 	return (
 		<aside ref={ref} className='panel sidebar sheet' aria-label='Lines and search'>
 			<button
@@ -67,10 +71,6 @@ export default function Sidebar(p: Props) {
 					Live positions are estimated along the real track from TfL arrival predictions, updated every 20 seconds.
 					Powered by TfL Open Data.
 				</p>
-				<a className='credit' href='https://warsame.dev' target='_blank' rel='noopener'>
-					Made by <strong>Iman Warsame</strong>
-					<Icon name='external' />
-				</a>
 			</div>
 		</aside>
 	);
@@ -105,7 +105,15 @@ function LiveStatus({ snapshot, onRetry }: { snapshot: TrackerSnapshot; onRetry:
 	);
 }
 
-function StationSearch({ network, onPick, onFocus }: { network: Network; onPick: (id: string) => void; onFocus: () => void }) {
+function StationSearch({
+	network,
+	onPick,
+	onFocus,
+}: {
+	network: Network;
+	onPick: (id: string) => void;
+	onFocus: () => void;
+}) {
 	const [q, setQ] = useState('');
 	const [active, setActive] = useState(0);
 	const input = useRef<HTMLInputElement>(null);

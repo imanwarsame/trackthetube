@@ -6,6 +6,7 @@ import MapView, { type MapApi } from './map/MapView';
 import type { ThemeName } from './map/theme';
 import type { Selection } from './types';
 import DetailCard from './ui/DetailCard';
+import MadeBy from './ui/MadeBy';
 import MapControls from './ui/MapControls';
 import Sidebar from './ui/Sidebar';
 
@@ -156,6 +157,7 @@ function Tracking({ network }: { network: Network }) {
 				/>
 			)}
 			<MapControls api={api} theme={theme} onTheme={setTheme} />
+			<MadeBy />
 		</div>
 	);
 }
