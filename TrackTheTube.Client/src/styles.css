@@ -116,7 +116,8 @@ p {
 	top: var(--gap);
 	left: var(--gap);
 	width: 330px;
-	max-height: calc(100% - 2 * var(--gap));
+	/* Leaves the bottom-left corner for the maker's badge. */
+	max-height: calc(100% - 3 * var(--gap) - 36px);
 }
 
 .detail {
@@ -618,8 +619,10 @@ h2 {
 .made-by {
 	position: absolute;
 	z-index: 3;
-	left: calc(330px + 2 * var(--gap));
+	left: var(--gap);
 	bottom: var(--gap);
+	height: 36px;
+	box-sizing: border-box;
 	display: inline-flex;
 	align-items: center;
 	gap: 8px;
