@@ -615,36 +615,62 @@ h2 {
 	color: var(--faint);
 }
 
-.credit {
+.made-by {
+	position: absolute;
+	z-index: 3;
+	left: calc(330px + 2 * var(--gap));
+	bottom: var(--gap);
 	display: inline-flex;
 	align-items: center;
-	gap: 6px;
-	margin: 10px 10px 6px;
-	padding: 6px 10px 6px 12px;
+	gap: 8px;
+	padding: 5px 12px 5px 5px;
+	background: var(--panel);
+	-webkit-backdrop-filter: blur(18px) saturate(1.4);
+	backdrop-filter: blur(18px) saturate(1.4);
 	border: 1px solid var(--border);
 	border-radius: 999px;
-	font-size: 12px;
+	box-shadow: var(--shadow);
+	font-size: 12.5px;
 	color: var(--muted);
 	text-decoration: none;
-	transition: background 0.12s, color 0.12s, border-color 0.12s;
+	white-space: nowrap;
+	transition:
+		background 0.12s,
+		color 0.12s,
+		border-color 0.12s,
+		transform 0.12s;
 }
 
-.credit strong {
-	font-weight: 600;
+.made-by strong {
+	font-weight: 650;
 	color: var(--text);
 }
 
-.credit .icon {
+.made-by-mark {
+	display: grid;
+	place-items: center;
+	width: 24px;
+	height: 24px;
+	border-radius: 50%;
+	background: var(--text);
+	color: var(--panel-solid);
+	font-size: 10.5px;
+	font-weight: 700;
+	letter-spacing: 0.02em;
+}
+
+.made-by .icon {
 	width: 13px;
 	height: 13px;
 	opacity: 0.7;
 }
 
-.credit:hover,
-.credit:focus-visible {
-	background: var(--hover);
+.made-by:hover,
+.made-by:focus-visible {
+	background: var(--panel-solid);
 	color: var(--text);
 	border-color: var(--press);
+	transform: translateY(-1px);
 }
 
 /* ---------- Detail card ---------- */
@@ -884,7 +910,9 @@ h2 {
 
 .stops li.here::after {
 	background: var(--line);
-	box-shadow: 0 0 0 3px var(--panel-solid), 0 0 0 5px var(--line);
+	box-shadow:
+		0 0 0 3px var(--panel-solid),
+		0 0 0 5px var(--line);
 }
 
 .stop {
@@ -1179,6 +1207,13 @@ h2 {
 
 	.detail .close {
 		top: 14px;
+	}
+
+	.made-by {
+		left: var(--gap);
+		bottom: auto;
+		top: calc(var(--gap) + env(safe-area-inset-top));
+		font-size: 12px;
 	}
 
 	.controls {
